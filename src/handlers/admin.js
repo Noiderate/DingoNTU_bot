@@ -775,6 +775,17 @@ async function applyPreorderCustomChange(bot) {
 async function handleSpamOrdersCallback(bot, chatId, userId, data, answer) {
   const spamMenu = text => updateMenuMessage(bot, chatId, userId, text, keyboards.spamOrdersKeyboard());
 
+  // The button is hidden on the REAL channel, but an old Settings message can
+  // still carry it, so creating is refused here too. Removing stays allowed so
+  // leftovers from a test run can always be cleaned up.
+  const isCreate = data === CALLBACKS.SETTINGS_SPAM_ORDERS
+    || data === CALLBACKS.SPAM_ORDERS_SMALL
+    || data === CALLBACKS.SPAM_ORDERS_LARGE;
+  if (isCreate && (await channelTarget.getMode()) !== channelTarget.MODES.TEST) {
+    await answer('Spam Orders only works on the FAKE test channel. Switch in Change Dingo Channel first.', { show_alert: true });
+    return true;
+  }
+
   if (data === CALLBACKS.SETTINGS_SPAM_ORDERS) {
     await spamMenu(menuTexts.spamOrdersText());
     await answer();
@@ -2105,7 +2116,8 @@ async function handleMenuCallback(bot, query, chatId, userId, messageId, data) {
   const answer = (text, options) => bot.answerCallbackQuery(query.id, { ...options, text });
 
   if (data === CALLBACKS.ADMIN_SETTINGS) {
-    await updateMenuMessage(bot, chatId, userId, menuTexts.settingsMenuText(), keyboards.settingsMenuKeyboard());
+    const showSpamOrders = (await channelTarget.getMode()) === channelTarget.MODES.TEST;
+    await updateMenuMessage(bot, chatId, userId, menuTexts.settingsMenuText(), keyboards.settingsMenuKeyboard({ showSpamOrders }));
     await answer();
     return true;
   }
